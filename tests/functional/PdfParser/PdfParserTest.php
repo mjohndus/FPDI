@@ -254,6 +254,14 @@ class PdfParserTest extends TestCase
                 '1 0 R',
                 PdfName::class
             ],
+            [
+                '<</Invalid/Dict> >',
+                PdfDictionary::class
+            ],
+            [
+                '[[(invalid)](array)',
+                PdfArray::class,
+            ],
         ];
     }
 
@@ -387,5 +395,44 @@ class PdfParserTest extends TestCase
             $this->assertSame(CrossReferenceException::OBJECT_NOT_FOUND, $e->getCode());
             throw $e->getPrevious();
         }
+    }
+
+    public function testMaxNestedObjectLevel()
+    {
+        $count = 15;
+        $string = \str_repeat('<</A[', $count) . \str_repeat(']>>', $count);
+
+        $reader = StreamReader::createByString($string);
+        $parser = new PdfParser($reader);
+
+        $this->expectException(PdfParserException::class);
+        $this->expectExceptionCode(PdfParserException::MAX_NESTED_OBJECT_LEVEL_REACHED);
+        $parser->readValue();
+    }
+
+    public function testMaxNestedObjectLevel2()
+    {
+        $count = 15;
+        $string = \str_repeat('<</A[<</A', $count) . '(1000)' . \str_repeat('>>]>>', $count);
+
+        $reader = StreamReader::createByString($string);
+        $parser = new PdfParser($reader);
+
+        $this->expectException(PdfParserException::class);
+        $this->expectExceptionCode(PdfParserException::MAX_NESTED_OBJECT_LEVEL_REACHED);
+        $parser->readValue();
+    }
+
+    public function testMaxNestedObjectsCount()
+    {
+        $count = 49999;
+        $string = '<</A[' . \str_repeat('[]', $count) . ']>>';
+
+        $reader = StreamReader::createByString($string);
+        $parser = new PdfParser($reader);
+
+        $this->expectException(PdfParserException::class);
+        $this->expectExceptionCode(PdfParserException::MAX_NESTED_OBJECT_COUNT_REACHED);
+        $parser->readValue();
     }
 }
